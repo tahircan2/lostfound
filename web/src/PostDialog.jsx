@@ -12,6 +12,21 @@ import { track } from "./analytics";
 const MAX_BYTES = 5 * 1024 * 1024;
 
 // Akdeniz University, Faculty of Engineering rooms offered as suggestions; free text still allowed.
+// Phone photos are often 4000px+; a smaller copy uploads faster and keeps the board light.
+async function shrink(file, max = 1600) {
+  const bmp = await createImageBitmap(file);
+  const scale = Math.min(1, max / Math.max(bmp.width, bmp.height));
+  if (scale === 1 && file.size < 1_500_000) { bmp.close(); return file; }
+  const canvas = new OffscreenCanvas(Math.round(bmp.width * scale), Math.round(bmp.height * scale));
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#fff"; // JPEG has no alpha; transparent PNGs would turn black
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(bmp, 0, 0, canvas.width, canvas.height);
+  bmp.close();
+  const blob = await canvas.convertToBlob({ type: "image/jpeg", quality: 0.85 });
+  return new File([blob], file.name.replace(/\.\w+$/, ".jpg"), { type: "image/jpeg" });
+}
+
 const ROOMS = ["BB04", "BZ01", "D205", "D206", "Amfi II", "Amfi IV", "Yazılım Lab I", "Yazılım Lab II"];
 
 export default function PostDialog({ isOpen, onOpenChange, onPosted }) {
@@ -43,7 +58,7 @@ export default function PostDialog({ isOpen, onOpenChange, onPosted }) {
     setBusy(true);
     setError("");
     try {
-      await createItem({ title: title.trim(), place: place.trim(), kind, file });
+      await createItem({ title: title.trim(), place: place.trim(), kind, file: await shrink(file) });
       track("upload_photo", { item_kind: kind, file_type: file.type });
       showToast({ body: "Posted. The photo is being tagged — it will appear in a few seconds." });
       reset();
