@@ -1,0 +1,80 @@
+name: pr
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write # OIDC to AWS and Azure, no stored cloud keys
+  pull-requests: write # plan summary comment
+
+# Public identifiers (bootstrap outputs), not secrets.
+env:
+  AWS_REGION: eu-central-1
+  AWS_ROLE_ARN: arn:aws:iam::553270075178:role/lostfound-gh-deploy
+  ARM_USE_OIDC: "true"
+  ARM_CLIENT_ID: dadec384-8865-48c5-b7c8-51c6da448bce
+  ARM_TENANT_ID: 391ee0f4-8635-479b-9a94-f60d27fc0980
+  ARM_SUBSCRIPTION_ID: b53052f7-f93f-4a67-ab5e-7c50de854f9b
+  TF_IN_AUTOMATION: "1"
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0 # gitleaks scans the PR's commits
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - run: pip install ruff pytest boto3
+      - run: ruff check app
+      - run: pytest -q app/tests
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci && npm run build
+        working-directory: web
+
+  plan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - run: terraform fmt -check -recursive infra
+      - name: plan azure + aws
+        run: |
+          for stack in azure aws; do
+            terraform -chdir=infra/$stack init -input=false
+            terraform -chdir=infra/$stack validate
+            terraform -chdir=infra/$stack plan -input=false -no-color -lock=false -out=tfplan > /dev/null
+            terraform -chdir=infra/$stack show -no-color tfplan > $stack.plan.txt
+            echo "$stack: $(grep -E '^(Plan|No changes)' $stack.plan.txt || echo 'see log')" >> summary.txt
+          done
+      - name: comment plan summary
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "### terraform plan"
+            echo '```'; cat summary.txt; echo '```'
+            for stack in azure aws; do
+              echo "<details><summary>$stack</summary>"; echo; echo '```'
+              tail -c 30000 $stack.plan.txt; echo '```'; echo "</details>"
+            done
+          } > comment.md
+          cat comment.md >> "$GITHUB_STEP_SUMMARY"
+          gh pr comment ${{ github.event.pull_request.number }} --body-file comment.md --edit-last --create-if-none

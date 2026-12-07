@@ -24,6 +24,6 @@ variable "azure_subscription_id" {
 }
 
 variable "spa_redirect_uris" {
-  type = list(string)
+  type    = list(string)
   default = ["http://localhost:5173/", "https://nice-dune-01df9570f.3.azurestaticapps.net/"]
 }

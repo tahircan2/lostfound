@@ -1,0 +1,89 @@
+name: deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # OIDC to AWS and Azure, no stored cloud keys
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false # never interrupt a running apply
+
+# Public identifiers (bootstrap outputs), not secrets.
+env:
+  AWS_REGION: eu-central-1
+  AWS_ROLE_ARN: arn:aws:iam::553270075178:role/lostfound-gh-deploy
+  ARM_USE_OIDC: "true"
+  ARM_CLIENT_ID: dadec384-8865-48c5-b7c8-51c6da448bce
+  ARM_TENANT_ID: 391ee0f4-8635-479b-9a94-f60d27fc0980
+  ARM_SUBSCRIPTION_ID: b53052f7-f93f-4a67-ab5e-7c50de854f9b
+  TF_IN_AUTOMATION: "1"
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - uses: azure/login@v3
+        with:
+          client-id: ${{ env.ARM_CLIENT_ID }}
+          tenant-id: ${{ env.ARM_TENANT_ID }}
+          subscription-id: ${{ env.ARM_SUBSCRIPTION_ID }}
+
+      # Azure first: the AWS stack reads the Azure state (Vision endpoint/key, site URL).
+      - name: apply azure
+        run: |
+          terraform -chdir=infra/azure init -input=false
+          terraform -chdir=infra/azure apply -input=false -auto-approve
+      - name: apply aws
+        run: |
+          terraform -chdir=infra/aws init -input=false
+          terraform -chdir=infra/aws apply -input=false -auto-approve
+
+      - name: read outputs
+        id: out
+        run: |
+          echo "api_url=$(terraform -chdir=infra/aws output -raw api_url)" >> "$GITHUB_OUTPUT"
+          echo "swa_name=$(terraform -chdir=infra/azure output -raw swa_name)" >> "$GITHUB_OUTPUT"
+          echo "rg=$(terraform -chdir=infra/azure output -raw resource_group)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: build web
+        working-directory: web
+        env:
+          VITE_API_URL: ${{ steps.out.outputs.api_url }}
+          VITE_TENANT_ID: ${{ env.ARM_TENANT_ID }}
+          VITE_CLIENT_ID: 056f3fb9-06bb-4f8a-b968-ecab95e35edd
+          VITE_GA_ID: ${{ vars.GA_ID }}
+        run: npm ci && npm run build
+
+      # The SWA deploy token is fetched for this run only and masked; it is never stored in GitHub.
+      - name: fetch SWA deploy token
+        id: swa
+        run: |
+          token=$(az staticwebapp secrets list -n "${{ steps.out.outputs.swa_name }}" -g "${{ steps.out.outputs.rg }}" --query properties.apiKey -o tsv)
+          echo "::add-mask::$token"
+          echo "token=$token" >> "$GITHUB_OUTPUT"
+      - uses: Azure/static-web-apps-deploy@v1
+        with:
+          azure_static_web_apps_api_token: ${{ steps.swa.outputs.token }}
+          action: upload
+          app_location: web/dist
+          output_location: ""
+          skip_app_build: true
+          skip_api_build: true
