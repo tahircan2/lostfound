@@ -12,6 +12,7 @@ from botocore.config import Config
 TABLE = os.environ["TABLE_NAME"]
 BUCKET = os.environ["BUCKET_NAME"]
 URL_TTL = 300
+PENDING_TTL = 24 * 3600
 MAX_BYTES = 5 * 1024 * 1024
 IMAGE_TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
 
@@ -76,6 +77,8 @@ def create_item(event):
         "status": "pending",
         "tags": [],
         "createdAt": int(time.time()),
+        # TTL drops records whose photo never arrives; the processor clears it.
+        "expiresAt": int(time.time()) + PENDING_TTL,
     })
     # Presigned POST (not PUT) so S3 itself enforces size and content type.
     upload = s3.generate_presigned_post(

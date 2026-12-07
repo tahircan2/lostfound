@@ -9,12 +9,12 @@ permissions:
   id-token: write # OIDC to AWS and Azure, no stored cloud keys
   pull-requests: write # plan summary comment
 
-# Public identifiers (bootstrap outputs), not secrets.
+# Public identifiers (bootstrap outputs), not secrets. PR runs use the read-only plan identities.
 env:
   AWS_REGION: eu-central-1
-  AWS_ROLE_ARN: arn:aws:iam::553270075178:role/lostfound-gh-deploy
+  AWS_ROLE_ARN: arn:aws:iam::553270075178:role/lostfound-gh-plan
   ARM_USE_OIDC: "true"
-  ARM_CLIENT_ID: dadec384-8865-48c5-b7c8-51c6da448bce
+  ARM_CLIENT_ID: 5fab4c25-a5c6-4f04-b961-c5bc572ce2e7
   ARM_TENANT_ID: 391ee0f4-8635-479b-9a94-f60d27fc0980
   ARM_SUBSCRIPTION_ID: b53052f7-f93f-4a67-ab5e-7c50de854f9b
   TF_IN_AUTOMATION: "1"

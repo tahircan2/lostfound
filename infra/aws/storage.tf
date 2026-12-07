@@ -71,6 +71,12 @@ resource "aws_dynamodb_table" "items" {
     type = "S"
   }
 
+  # Items stuck in "pending" (upload never happened) expire; processor removes the attribute.
+  ttl {
+    attribute_name = "expiresAt"
+    enabled        = true
+  }
+
   point_in_time_recovery { enabled = false }
 }
 

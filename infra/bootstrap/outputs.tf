@@ -8,3 +8,5 @@ output "AZURE_STATE_ACCOUNT" { value = azurerm_storage_account.tfstate.name }
 output "AZURE_STATE_RG" { value = azurerm_resource_group.ops.name }
 output "ENTRA_APP_CLIENT_ID" { value = azuread_application.app.client_id }
 output "ENTRA_API_SCOPE" { value = "api://${azuread_application.app.client_id}/access_as_user" }
+output "AWS_PLAN_ROLE_ARN" { value = aws_iam_role.gh_plan.arn }
+output "AZURE_PLAN_CLIENT_ID" { value = azurerm_user_assigned_identity.gh_plan.client_id }

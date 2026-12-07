@@ -27,3 +27,10 @@ variable "spa_redirect_uris" {
   type    = list(string)
   default = ["http://localhost:5173/", "https://nice-dune-01df9570f.3.azurestaticapps.net/"]
 }
+
+# GitHub issues immutable OIDC subjects (owner@id/repo@id) for this repo;
+# read it with: gh api repos/OWNER/REPO/actions/oidc/customization/sub
+variable "github_sub_prefix" {
+  type    = string
+  default = "repo:tahircan2@150054935/lostfound@1487055638"
+}
