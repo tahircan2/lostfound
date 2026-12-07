@@ -7,6 +7,7 @@ import time
 import uuid
 
 import boto3
+from botocore.config import Config
 
 TABLE = os.environ["TABLE_NAME"]
 BUCKET = os.environ["BUCKET_NAME"]
@@ -14,7 +15,9 @@ URL_TTL = 300
 MAX_BYTES = 5 * 1024 * 1024
 IMAGE_TYPES = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}
 
-s3 = boto3.client("s3")
+# Virtual-hosted style keeps presigned URLs on the regional endpoint; the global
+# one redirects for non us-east-1 buckets and the browser drops the redirect (CORS).
+s3 = boto3.client("s3", config=Config(signature_version="s3v4", s3={"addressing_style": "virtual"}))
 table = boto3.resource("dynamodb").Table(TABLE)
 
 

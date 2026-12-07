@@ -1,0 +1,79 @@
+import { useEffect, useState } from "react";
+import { Dialog, DialogHeader } from "@astryxdesign/core/Dialog";
+import { Button } from "@astryxdesign/core/Button";
+import { SegmentedControl, SegmentedControlItem } from "@astryxdesign/core/SegmentedControl";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { FileInput } from "@astryxdesign/core/FileInput";
+import { Banner } from "@astryxdesign/core/Banner";
+import { useToast } from "@astryxdesign/core/Toast";
+import { createItem } from "./api";
+import { track } from "./analytics";
+
+const MAX_BYTES = 5 * 1024 * 1024;
+
+export default function PostDialog({ isOpen, onOpenChange, onPosted }) {
+  const [kind, setKind] = useState("found");
+  const [title, setTitle] = useState("");
+  const [place, setPlace] = useState("");
+  const [file, setFile] = useState(null);
+  const [preview, setPreview] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const showToast = useToast();
+
+  useEffect(() => {
+    if (!file) return setPreview("");
+    const url = URL.createObjectURL(file);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [file]);
+
+  function reset() {
+    setTitle(""); setPlace(""); setFile(null); setError(""); setKind("found");
+  }
+
+  async function submit(e) {
+    e.preventDefault();
+    if (!title.trim()) return setError("Give the item a short title.");
+    if (!file) return setError("Add a photo so others can recognise it.");
+    if (file.size > MAX_BYTES) return setError("The photo must be 5 MB or smaller.");
+    setBusy(true);
+    setError("");
+    try {
+      await createItem({ title: title.trim(), place: place.trim(), kind, file });
+      track("upload_photo", { item_kind: kind, file_type: file.type });
+      showToast({ body: "Posted. The photo is being tagged — it will appear in a few seconds." });
+      reset();
+      onOpenChange(false);
+      onPosted();
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog isOpen={isOpen} onOpenChange={onOpenChange} width={520} purpose="form">
+      <DialogHeader title="Post an item" subtitle="It appears on the board for everyone on campus." onOpenChange={onOpenChange} />
+      <form className="post-form" onSubmit={submit}>
+        <SegmentedControl label="Lost or found" value={kind} onChange={setKind} layout="fill">
+          <SegmentedControlItem value="found" label="I found something" />
+          <SegmentedControlItem value="lost" label="I lost something" />
+        </SegmentedControl>
+        <TextInput label="Title" placeholder="e.g. Black umbrella with wooden handle" value={title} onChange={setTitle} isRequired />
+        <TextInput label="Where" placeholder="e.g. Library, 2nd floor" value={place} onChange={setPlace} isOptional />
+        <FileInput
+          label="Photo" description="JPEG, PNG or WebP, up to 5 MB." isRequired
+          accept="image/jpeg,image/png,image/webp" maxSize={MAX_BYTES} value={file} onChange={setFile}
+        />
+        {preview && <img className="preview" src={preview} alt="Selected photo preview" />}
+        {error && <Banner status="error" title={error} collapsible={false} />}
+        <div className="form-actions">
+          <Button label="Cancel" variant="ghost" onClick={() => onOpenChange(false)} />
+          <Button type="submit" variant="primary" label="Post item" isLoading={busy} />
+        </div>
+      </form>
+    </Dialog>
+  );
+}
