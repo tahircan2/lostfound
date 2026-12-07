@@ -8,3 +8,4 @@ crash.log
 node_modules/
 dist/
 __pycache__/
+build/
