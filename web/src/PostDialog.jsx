@@ -72,7 +72,7 @@ export default function PostDialog({ isOpen, onOpenChange, onPosted }) {
   }
 
   return (
-    <Dialog isOpen={isOpen} onOpenChange={onOpenChange} width={520} purpose="form">
+    <Dialog isOpen={isOpen} onOpenChange={onOpenChange} width={520} maxHeight="90dvh" purpose="form">
       <DialogHeader title="Post an item" subtitle="It appears on the board for everyone on campus." onOpenChange={onOpenChange} />
       <form className="post-form" onSubmit={submit}>
         <SegmentedControl label="Lost or found" value={kind} onChange={setKind} layout="fill">

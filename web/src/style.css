@@ -127,9 +127,9 @@ button { font: inherit; color: inherit; }
 .foot { text-align: center; color: var(--faint); font-size: 12.5px; padding: 8px 24px 40px; }
 
 /* Dialogs */
-.post-form { display: flex; flex-direction: column; gap: 16px; padding-top: 16px; }
-.preview { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 12px; margin-top: -6px; outline: 1px solid rgb(255 255 255 / 0.1); outline-offset: -1px; }
-.form-actions { display: flex; justify-content: flex-end; gap: 8px; padding-top: 4px; }
+.post-form { display: flex; flex-direction: column; gap: 16px; padding-top: 16px; overflow-y: auto; max-height: calc(90dvh - 96px); }
+.preview { width: 100%; height: min(180px, 24dvh); flex: none; object-fit: cover; border-radius: 12px; margin-top: -6px; outline: 1px solid rgb(255 255 255 / 0.1); outline-offset: -1px; }
+.form-actions { position: sticky; bottom: 0; display: flex; justify-content: flex-end; gap: 8px; padding: 12px 0 2px; background: var(--color-background-surface); border-top: 1px solid var(--line); } /* always reachable, even when the photo preview makes the form tall */
 .detail { display: flex; flex-direction: column; gap: 20px; padding-top: 16px; overflow-y: auto; max-height: calc(90dvh - 96px); }
 .detail-media { position: relative; display: block; padding: 0; border: 0; background: #000; cursor: zoom-in; border-radius: 12px; overflow: hidden; outline: 1px solid rgb(255 255 255 / 0.08); outline-offset: -1px; }
 .detail-media img { display: block; width: 100%; max-height: min(320px, 40dvh); object-fit: contain; }
