@@ -264,7 +264,7 @@ resource "azurerm_federated_identity_credential" "gh_plan" {
   subject                   = local.gh_subjects.pr
 }
 
-# Reader plus the two key-list actions the azurerm provider calls while refreshing.
+# Reader plus the key/settings list actions the azurerm provider calls while refreshing.
 resource "azurerm_role_definition" "plan" {
   name  = "${var.project}-plan-reader"
   scope = "/subscriptions/${var.azure_subscription_id}"
@@ -273,6 +273,7 @@ resource "azurerm_role_definition" "plan" {
       "*/read",
       "Microsoft.CognitiveServices/accounts/listKeys/action",
       "Microsoft.Web/staticSites/listSecrets/action",
+      "Microsoft.Web/staticSites/listAppSettings/action",
     ]
   }
   assignable_scopes = ["/subscriptions/${var.azure_subscription_id}"]

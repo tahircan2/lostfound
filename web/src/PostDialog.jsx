@@ -11,6 +11,9 @@ import { track } from "./analytics";
 
 const MAX_BYTES = 5 * 1024 * 1024;
 
+// Akdeniz University, Faculty of Engineering rooms offered as suggestions; free text still allowed.
+const ROOMS = ["BB04", "BZ01", "D205", "D206", "Amfi II", "Amfi IV", "Yazılım Lab I", "Yazılım Lab II"];
+
 export default function PostDialog({ isOpen, onOpenChange, onPosted }) {
   const [kind, setKind] = useState("found");
   const [title, setTitle] = useState("");
@@ -62,7 +65,10 @@ export default function PostDialog({ isOpen, onOpenChange, onPosted }) {
           <SegmentedControlItem value="lost" label="I lost something" />
         </SegmentedControl>
         <TextInput label="Title" placeholder="e.g. Black umbrella with wooden handle" value={title} onChange={setTitle} isRequired />
-        <TextInput label="Where" placeholder="e.g. Library, 2nd floor" value={place} onChange={setPlace} isOptional />
+        <TextInput label="Where" placeholder="e.g. Yazılım Lab II · Mühendislik Fakültesi" value={place} onChange={setPlace} isOptional list="rooms" />
+        <datalist id="rooms">
+          {ROOMS.map((r) => <option key={r} value={`${r} · Mühendislik Fakültesi`} />)}
+        </datalist>
         <FileInput
           label="Photo" description="JPEG, PNG or WebP, up to 5 MB." isRequired
           accept="image/jpeg,image/png,image/webp" maxSize={MAX_BYTES} value={file} onChange={setFile}
