@@ -23,19 +23,19 @@ flowchart LR
   U -.->|events| GA[Google Analytics 4]
 ```
 
-| Requirement | Where | Why |
-|---|---|---|
-| Web UI | Azure Static Web Apps (Free) | Free, global CDN, scales to zero |
-| Authentication | Microsoft Entra ID | Native to the Azure side; issues the tokens the AWS API trusts |
-| Backend API | API Gateway HTTP API + Lambda (Python 3.14, arm64) | JWT authorizer validates the Entra token without code |
-| Database | DynamoDB on-demand | Always-free tier, no fixed cost |
-| Object storage | S3, all public access blocked, TLS-only, presigned POST/GET | Private bucket; S3 enforces size and type |
-| Event-driven serverless | Lambda triggered by S3 `ObjectCreated` | Non-HTTP trigger |
-| Cross-cloud | Lambda → Azure AI Vision (server to server); browser uses an Azure token on the AWS API; the AWS Terraform stack reads the Azure stack's state | The clouds really talk to each other |
-| Secrets | Vision key only in AWS Secrets Manager; IAM roles, no access keys; CI uses OIDC; SWA deploy token fetched per run | No secret in code, repo or plain settings |
-| Analytics | GA4 events `sign_in`, `upload_photo` | Usage tracking |
-| IaC | Terraform `infra/bootstrap`, `infra/azure`, `infra/aws`; remote state in S3 and Azure Storage | Everything reproducible |
-| CI/CD | GitHub Actions: PR → checks + plan; main → apply + deploy | OIDC into both clouds |
+| Requirement | Cloud | Service | Why |
+|---|---|---|---|
+| Web UI | Azure | Static Web Apps (Free) | Free, global CDN, scales to zero |
+| Authentication | Azure | Microsoft Entra ID | Native to the Azure side; issues the tokens the AWS API trusts |
+| Backend API | AWS | API Gateway HTTP API + Lambda (Python 3.14, arm64) | JWT authorizer validates the Entra token without code |
+| Database | AWS | DynamoDB on-demand | Always-free tier, no fixed cost |
+| Object storage | AWS | S3, all public access blocked, TLS-only, presigned POST/GET | Private bucket; S3 enforces size and type |
+| Event-driven serverless | AWS | Lambda triggered by S3 `ObjectCreated` | Non-HTTP trigger |
+| Cross-cloud | both | Lambda → Azure AI Vision (server to server); browser uses an Azure token on the AWS API; the AWS Terraform stack reads the Azure stack's state | The clouds really talk to each other |
+| Secrets | AWS (+ GitHub OIDC) | Vision key only in AWS Secrets Manager; IAM roles, no access keys; CI uses OIDC; SWA deploy token fetched per run | No secret in code, repo or plain settings |
+| Analytics | Google | GA4 events `sign_in`, `upload_photo` | Usage tracking |
+| IaC | both | Terraform `infra/bootstrap`, `infra/azure`, `infra/aws`; remote state in S3 and Azure Storage | Everything reproducible |
+| CI/CD | GitHub | GitHub Actions: PR → checks + plan; main → apply + deploy | OIDC into both clouds |
 
 ## Repository
 
@@ -67,15 +67,17 @@ infra/aws       API Gateway, Lambdas, DynamoDB, S3, Secrets Manager
 1. Accounts and budgets (see manual steps), `az login`, `aws login`.
 2. `infra/bootstrap`: `terraform init && terraform apply` with local state, then enable `backend.tf` and `terraform init -migrate-state`.
 3. Push to main: the deploy workflow applies `infra/azure`, `infra/aws` and publishes the site.
-4. Teardown: `terraform destroy` in `infra/aws`, then `infra/azure`, then `infra/bootstrap`.
+4. Teardown: `terraform destroy` in `infra/aws`, then `infra/azure`, then `infra/bootstrap`. The environment is destroyed after the demo recording, so the live link above stops working then.
 
 ## Done by hand (not in Terraform)
 
-- Azure and AWS accounts, budget alerts in both clouds
-- GA4 property and Measurement ID (repo variable `GA_ID`)
-- Entra test user
-- GitHub: repository, branch protection on main
-- First local apply of `infra/bootstrap`
+| Item | Why not Terraform |
+|---|---|
+| Azure and AWS accounts, MFA, an IAM admin user for daily work | They must exist before Terraform can authenticate |
+| Budget alerts ($5 monthly on both clouds, zero-spend on AWS) | The assignment asks for them before anything is built |
+| GA4 property and web stream; Measurement ID stored as repo variable `GA_ID` | Google Analytics is outside both clouds and has no provider in this setup; the ID is public |
+| GitHub repository, branch protection on main | The repository hosts the pipeline itself |
+| First local apply of `infra/bootstrap` | It creates the state stores and the OIDC identities the pipeline needs, so it cannot run from the pipeline; later changes to it are applied from a laptop as well |
 
 ## Cost
 
@@ -89,6 +91,10 @@ infra/aws       API Gateway, Lambdas, DynamoDB, S3, Secrets Manager
 
 Actual cost screenshots: _TODO_ (AWS Billing, Azure Cost analysis).
 
+## Evidence
+
+Acceptance checks with command outputs: [docs/evidence.md](docs/evidence.md).
+
 ## Contribution
 
-Single-person project.
+Single-person project: **Tahircan Saçlı** designed and built everything (application, Terraform for both clouds, CI/CD, documentation, demo video).
