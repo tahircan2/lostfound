@@ -161,7 +161,7 @@ export default function Board({ account }) {
         )}
       </main>
 
-      <footer className="foot">Photos are deleted automatically after 30 days · Tags by Azure AI Vision</footer>
+      <footer className="foot">Akdeniz University · Faculty of Engineering · Photos are deleted after 30 days · Tags by Azure AI Vision</footer>
 
       <PostDialog isOpen={posting} onOpenChange={setPosting} onPosted={load} />
       <ItemDialog item={open} onClose={() => setOpenId(null)} onSearch={(t) => { setOpenId(null); setQuery(t); }} />
