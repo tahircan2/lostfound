@@ -43,7 +43,7 @@ data "terraform_remote_state" "azure" {
 locals {
   boot    = data.terraform_remote_state.bootstrap.outputs
   az      = data.terraform_remote_state.azure.outputs
-  origins = ["https://${local.az.swa_hostname}", "http://localhost:5173"]
+  origins = ["https://${local.az.swa_hostname}"]
 }
 
 data "aws_caller_identity" "me" {}
