@@ -33,7 +33,14 @@ export default function Board({ account }) {
   const [posting, setPosting] = useState(false);
   const [openId, setOpenId] = useState(null);
 
-  const load = useCallback(() => listItems().then(setItems, (e) => setError(e.message)), []);
+  // Every list call signs fresh photo URLs; keep the ones already shown so images don't download again.
+  const load = useCallback(() => listItems().then(
+    (next) => setItems((prev) => next.map((n) => {
+      const old = prev?.find((p) => p.id === n.id)?.photoUrl;
+      return old && n.photoUrl ? { ...n, photoUrl: old } : n;
+    })),
+    (e) => setError(e.message),
+  ), []);
   useEffect(() => { load(); }, [load]);
 
   // Tagging runs in the background; refresh while a fresh upload is still pending.
@@ -169,7 +176,7 @@ function ItemCard({ item, stale, onOpen }) {
       <button className="card-hit" onClick={onOpen} aria-label={`Open ${item.title}`} />
       <div className="card-media">
         {item.photoUrl
-          ? <img src={item.photoUrl} alt="" loading="lazy" />
+          ? <img src={item.photoUrl} alt="" loading="lazy" decoding="async" onLoad={(e) => e.currentTarget.classList.add("ready")} />
           : <div className="ph">{stale ? "Photo unavailable" : <><span className="pulse" />Tagging photo…</>}</div>}
         <span className={`pill ${item.kind}`}>{item.kind === "lost" ? "Lost" : "Found"}</span>
       </div>
