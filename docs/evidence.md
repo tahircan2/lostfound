@@ -13,7 +13,9 @@ Command outputs captured on 2026-12-07 against the live deployment. Console scre
 | GA4 `upload_photo` in Realtime | ✅ | [Realtime report](screenshots/ga4-realtime.jpg), property `lostfound` (`G-QJQB02524V`) |
 | Plan on PR, deploy on merge | ✅ | [PR #1](https://github.com/tahircan2/lostfound/pull/1), [deploy run](https://github.com/tahircan2/lostfound/actions/runs/47841547663) |
 | Everything in Terraform; manual steps in README | ✅ | `infra/`, README "Done by hand" |
-| Real cost screenshot, video link, destroy | TODO | after recording |
+| Real cost screenshot | ✅ | [AWS](screenshots/aws-cost.jpg) USD 0.00, [Azure](screenshots/azure-cost.jpg) < $0.01 |
+| Demo video | ✅ | https://youtu.be/DTFLhHguCTI |
+| Destroy | after recording | `terraform destroy` aws → azure → bootstrap (README, Deploy step 4) |
 
 ## API without a token
 

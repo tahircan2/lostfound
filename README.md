@@ -3,7 +3,7 @@
 Post a found (or lost) item with a photo; the photo is tagged automatically and the board can be searched by tag.
 The front end and identity live on **Azure**, the API, data and event processing on **AWS**, and the two clouds call each other.
 
-**Live:** https://nice-dune-01df9570f.3.azurestaticapps.net · **Video:** _TODO_
+**Live:** https://nice-dune-01df9570f.3.azurestaticapps.net · **Video:** https://youtu.be/DTFLhHguCTI
 
 ## Architecture
 
@@ -89,7 +89,13 @@ infra/aws       API Gateway, Lambdas, DynamoDB, S3, Secrets Manager
 | Azure Storage (state) | < $0.05 |
 | **Total** | **< $1** |
 
-Actual cost screenshots: _TODO_ (AWS Billing, Azure Cost analysis).
+Actual cost (December 2026, the month of the deployment):
+
+| AWS Billing: USD 0.00 | Azure Cost Management: < $0.01 |
+|---|---|
+| ![AWS bill](docs/screenshots/aws-cost.jpg) | ![Azure cost](docs/screenshots/azure-cost.jpg) |
+
+Budget alerts: [AWS](docs/screenshots/aws-budgets.jpg) ($5 monthly + $1 zero-spend), [Azure](docs/screenshots/azure-budget.jpg) ($5 monthly).
 
 ## Evidence
 
