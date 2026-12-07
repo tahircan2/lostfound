@@ -10,7 +10,7 @@ Command outputs captured on 2026-12-07 against the live deployment. Console scre
 | Upload → processor Lambda → tags on screen | ✅ | below |
 | S3 bucket not public | ✅ | below |
 | Secret only in Secrets Manager; gitleaks clean | ✅ | below |
-| GA4 `upload_photo` in Realtime/DebugView | TODO | property `lostfound`, stream `G-QJQB02524V`; DebugView in the video |
+| GA4 `upload_photo` in Realtime | ✅ | [Realtime report](screenshots/ga4-realtime.jpg), property `lostfound` (`G-QJQB02524V`) |
 | Plan on PR, deploy on merge | ✅ | [PR #1](https://github.com/tahircan2/lostfound/pull/1), [deploy run](https://github.com/tahircan2/lostfound/actions/runs/47841547663) |
 | Everything in Terraform; manual steps in README | ✅ | `infra/`, README "Done by hand" |
 | Real cost screenshot, video link, destroy | TODO | after recording |
@@ -52,3 +52,7 @@ The bucket policy also denies any request that does not use TLS. Photos are uplo
 
 - PR #1: `checks` (gitleaks, ruff, pytest, web build) and `plan` (read-only identities) passed; the plan summary was posted as a PR comment (`azure: No changes`, `aws: 3 to change`).
 - Merge to main → `deploy`: `apply azure` 0 changed, `apply aws` 3 changed, SWA `Deployment Complete`, 2 min 13 s.
+
+## Analytics
+
+Posting an item sends `upload_photo` with `item_kind` and `file_type` parameters (`web/src/PostDialog.jsx`). The hit (`en=upload_photo&ep.item_kind=found&ep.file_type=image/jpeg`) showed up in the GA4 Realtime report of the `lostfound` property within a minute.
