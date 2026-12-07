@@ -25,6 +25,5 @@ variable "azure_subscription_id" {
 
 variable "spa_redirect_uris" {
   type = list(string)
-  # The SWA hostname is added after Faz 2 creates it.
-  default = ["http://localhost:5173/"]
+  default = ["http://localhost:5173/", "https://nice-dune-01df9570f.3.azurestaticapps.net/"]
 }
