@@ -55,7 +55,7 @@ def analyze(image):
 def set_status(item_id, status, tags):
     table.update_item(
         Key={"id": item_id},
-        UpdateExpression="SET #s = :s, tags = :t",
+        UpdateExpression="SET #s = :s, tags = :t REMOVE expiresAt",
         ConditionExpression="attribute_exists(id)",
         ExpressionAttributeNames={"#s": "status"},
         ExpressionAttributeValues={":s": status, ":t": tags},

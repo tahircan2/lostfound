@@ -37,8 +37,8 @@ data "azuread_client_config" "me" {}
 
 locals {
   gh_subjects = {
-    main = "repo:${var.github_repo}:ref:refs/heads/main"
-    pr   = "repo:${var.github_repo}:pull_request"
+    main = "${var.github_sub_prefix}:ref:refs/heads/main"
+    pr   = "${var.github_sub_prefix}:pull_request"
   }
 }
 
@@ -88,7 +88,7 @@ data "aws_iam_policy_document" "gh_trust" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = values(local.gh_subjects)
+      values   = [local.gh_subjects.main]
     }
   }
 }
@@ -123,6 +123,68 @@ resource "aws_iam_role_policy" "gh_iam" {
   name   = "project-iam"
   role   = aws_iam_role.gh_deploy.id
   policy = data.aws_iam_policy_document.gh_iam.json
+}
+
+resource "aws_s3_bucket_policy" "tfstate_tls" {
+  bucket = aws_s3_bucket.tfstate.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Sid       = "DenyInsecureTransport"
+      Effect    = "Deny"
+      Principal = "*"
+      Action    = "s3:*"
+      Resource  = [aws_s3_bucket.tfstate.arn, "${aws_s3_bucket.tfstate.arn}/*"]
+      Condition = { Bool = { "aws:SecureTransport" = "false" } }
+    }]
+  })
+  depends_on = [aws_s3_bucket_public_access_block.tfstate]
+}
+
+# ---------- AWS: read-only plan role for pull requests ----------
+# PR code is untrusted until merged, so PR runs can read and plan but never change anything.
+data "aws_iam_policy_document" "gh_plan_trust" {
+  statement {
+    actions = ["sts:AssumeRoleWithWebIdentity"]
+    principals {
+      type        = "Federated"
+      identifiers = [aws_iam_openid_connect_provider.github.arn]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:aud"
+      values   = ["sts.amazonaws.com"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "token.actions.githubusercontent.com:sub"
+      values   = [local.gh_subjects.pr]
+    }
+  }
+}
+
+resource "aws_iam_role" "gh_plan" {
+  name               = "${var.project}-gh-plan"
+  assume_role_policy = data.aws_iam_policy_document.gh_plan_trust.json
+}
+
+resource "aws_iam_role_policy_attachment" "gh_plan_readonly" {
+  role       = aws_iam_role.gh_plan.name
+  policy_arn = "arn:aws:iam::aws:policy/ReadOnlyAccess"
+}
+
+# ReadOnlyAccess excludes secret values; refreshing the Vision secret version needs it.
+resource "aws_iam_role_policy" "gh_plan_secret" {
+  name = "project-secret-read"
+  role = aws_iam_role.gh_plan.id
+  policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect   = "Allow"
+      Action   = ["secretsmanager:GetSecretValue"]
+      Resource = "arn:aws:secretsmanager:${var.aws_region}:${data.aws_caller_identity.me.account_id}:secret:${var.project}/*"
+    }]
+  })
 }
 
 # ---------- Azure: state storage ----------
@@ -168,12 +230,11 @@ resource "azurerm_user_assigned_identity" "gh" {
 }
 
 resource "azurerm_federated_identity_credential" "gh" {
-  for_each                  = local.gh_subjects
-  name                      = "github-${each.key}"
+  name                      = "github-main"
   user_assigned_identity_id = azurerm_user_assigned_identity.gh.id
   issuer                    = "https://token.actions.githubusercontent.com"
   audience                  = ["api://AzureADTokenExchange"]
-  subject                   = each.value
+  subject                   = local.gh_subjects.main
 }
 
 resource "azurerm_role_assignment" "gh_contrib" {
@@ -186,6 +247,48 @@ resource "azurerm_role_assignment" "gh_state" {
   scope                = azurerm_storage_account.tfstate.id
   role_definition_name = "Storage Blob Data Contributor"
   principal_id         = azurerm_user_assigned_identity.gh.principal_id
+}
+
+# ---------- Azure: read-only plan identity for pull requests ----------
+resource "azurerm_user_assigned_identity" "gh_plan" {
+  name                = "id-${var.project}-gh-plan"
+  resource_group_name = azurerm_resource_group.ops.name
+  location            = azurerm_resource_group.ops.location
+}
+
+resource "azurerm_federated_identity_credential" "gh_plan" {
+  name                      = "github-pr"
+  user_assigned_identity_id = azurerm_user_assigned_identity.gh_plan.id
+  issuer                    = "https://token.actions.githubusercontent.com"
+  audience                  = ["api://AzureADTokenExchange"]
+  subject                   = local.gh_subjects.pr
+}
+
+# Reader plus the key/settings list actions the azurerm provider calls while refreshing.
+resource "azurerm_role_definition" "plan" {
+  name  = "${var.project}-plan-reader"
+  scope = "/subscriptions/${var.azure_subscription_id}"
+  permissions {
+    actions = [
+      "*/read",
+      "Microsoft.CognitiveServices/accounts/listKeys/action",
+      "Microsoft.Web/staticSites/listSecrets/action",
+      "Microsoft.Web/staticSites/listAppSettings/action",
+    ]
+  }
+  assignable_scopes = ["/subscriptions/${var.azure_subscription_id}"]
+}
+
+resource "azurerm_role_assignment" "gh_plan_read" {
+  scope              = "/subscriptions/${var.azure_subscription_id}"
+  role_definition_id = azurerm_role_definition.plan.role_definition_resource_id
+  principal_id       = azurerm_user_assigned_identity.gh_plan.principal_id
+}
+
+resource "azurerm_role_assignment" "gh_plan_state" {
+  scope                = azurerm_storage_account.tfstate.id
+  role_definition_name = "Storage Blob Data Reader"
+  principal_id         = azurerm_user_assigned_identity.gh_plan.principal_id
 }
 
 # ---------- Entra: app registration (SPA + API scope) ----------
@@ -226,4 +329,9 @@ resource "azuread_application_identifier_uri" "app" {
 resource "azuread_service_principal" "app" {
   client_id = azuread_application.app.client_id
   owners    = [data.azuread_client_config.me.object_id]
+}
+
+moved {
+  from = azurerm_federated_identity_credential.gh["main"]
+  to   = azurerm_federated_identity_credential.gh
 }
