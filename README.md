@@ -89,6 +89,10 @@ infra/aws       API Gateway, Lambdas, DynamoDB, S3, Secrets Manager
 
 Actual cost screenshots: _TODO_ (AWS Billing, Azure Cost analysis).
 
+## Evidence
+
+Acceptance checks with command outputs: [docs/evidence.md](docs/evidence.md).
+
 ## Contribution
 
 Single-person project.
